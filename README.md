@@ -135,15 +135,37 @@ graph TD
 
 ## ☁️ Deployment
 
-### Backend on Railway
-1. Create a service from this GitHub repo and set its **Root Directory** to `/backend`. Railpack installs `requirements.txt`, uses Python from `.python-version`, and starts the API with the command in `railpack.json`.
-2. Attach a **volume** (for example at `/data`). The backend stores uploads and indexes there automatically through `RAILWAY_VOLUME_MOUNT_PATH`.
-3. Add the backend environment variables (`GOOGLE_API_KEY`, `ALLOWED_ORIGINS`, and either the Supabase settings or `AUTH_BYPASS`), then generate a public domain.
+The live setup runs entirely on free tiers: **Supabase** (auth), **Render** (API) and **Vercel** (frontend).
+
+### Backend on Render (free)
+1. Create a **Web Service** from this GitHub repo with these settings:
+   * **Root Directory:** `backend`
+   * **Build Command:** `pip install -r requirements.txt`
+   * **Start Command:** `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+   * **Instance type:** Free
+2. Add the environment variables:
+   * `PYTHON_VERSION` = `3.12.6`
+   * `GOOGLE_API_KEY` = your Gemini key
+   * `SUPABASE_URL` = `https://<your-project-ref>.supabase.co`
+   * `ALLOWED_ORIGINS` = your Vercel URL
+3. Check `https://<your-service>.onrender.com/health` returns `{"status":"healthy"}`.
+
+> ⚠️ **Free-tier limits.** Render's free disk is ephemeral, so uploaded PDFs and their indexes are wiped on every restart or redeploy and must be uploaded again. The service also sleeps after about 15 minutes idle, so the first request takes around 50 seconds. For persistence, use a paid instance with a disk and set `DATA_DIR` to its mount path.
 
 ### Frontend on Vercel
 1. Import this GitHub repo and set the **Root Directory** to `frontend` (Vite is detected automatically; `vercel.json` handles client-side routes).
-2. Set `VITE_API_BASE_URL` to `https://<your-railway-domain>/api` plus the Supabase or bypass variables, and deploy.
+2. Add the environment variables, then redeploy (Vite bakes them in at build time):
+   * `VITE_API_BASE_URL` = `https://<your-service>.onrender.com/api`
+   * `VITE_SUPABASE_URL` = `https://<your-project-ref>.supabase.co`
+   * `VITE_SUPABASE_ANON_KEY` = your Supabase publishable key
 3. Add the Vercel URL to the backend's `ALLOWED_ORIGINS`.
+
+### Supabase
+* Under **Authentication → URL Configuration**, set the **Site URL** to your Vercel URL.
+* Free projects pause after about a week of inactivity; restore the project from the dashboard if sign-in stops working.
+
+### Other hosts
+Any host that can run `uvicorn app.main:app` works. On Railway, set the service's Root Directory to `/backend` and attach a volume: the backend stores data there automatically through `RAILWAY_VOLUME_MOUNT_PATH`.
 
 ---
 
